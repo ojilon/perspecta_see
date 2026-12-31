@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 6: Macros and basic call relations (~4 weeks)
 
 List macros, rough call mapping (who-calls-whom), and release v0.1.0.

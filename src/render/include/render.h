@@ -7,27 +7,42 @@
 #include <stdio.h>
 
 typedef struct {
-    bool show_calls;      /* print CALL WIRING section */
-    bool show_scopes;     /* print every param/local with type and reads/writes */
-    bool show_defs;       /* print INCLUDES / MACROS section */
-    bool show_all;        /* do not cap the number of region cards */
-    usize max_regions;    /* default 48 when show_all is false */
-    usize focus_entity;   /* PERSPECTA_NO_INDEX for whole-project flow order */
     const char *root_label;
+    const char *entry;      /* starting function for flow/walk, default "main" */
+    usize depth;            /* flow recursion depth, default 2 */
+    usize max_steps;        /* steps shown per function in flow, default 6 */
+    usize max_lines;        /* source lines shown in focus view, default 24 */
+    usize max_children;     /* resolved callees shown per function, default 4 */
+    usize focus_entity;     /* entity shown by render_focus */
+    bool show_source;       /* include source excerpts in flow */
+    bool show_scopes;       /* include params/locals */
+    bool show_data;         /* include argument binding + conversion notes */
+    bool show_calls;        /* include call/control steps */
+    bool show_all;          /* lift display caps */
 } RenderOptions;
 
 RenderOptions render_options_default(void);
 
-/* Prints the header, folder-grouped region cards, call wiring, and defs. */
-Error render_map(FILE *out, const Index *index, const RenderOptions *opts);
-/* Prints a compact project summary (files, lines, entities, calls). */
+/* Compact table of contents with execution reachability from the entry point. */
+Error render_inventory(FILE *out, const Index *index, const RenderOptions *opts);
+/* Source-order execution tree starting at the entry point, depth-limited. */
+Error render_flow(FILE *out, const Index *index, const RenderOptions *opts);
+/* Detailed view of one function: aligned source, scope, steps, callers. */
+Error render_focus(FILE *out, const Index *index, usize entity_idx,
+                   const RenderOptions *opts);
+/* One frame of an interactive walk (step_cursor = 0-based step, or NO_INDEX). */
+Error render_frame(FILE *out, const Index *index, usize entity_idx,
+                   usize step_cursor, const RenderOptions *opts);
+
+/* Smaller printers reused by the interactive walk. */
+Error render_source(FILE *out, const Index *index, usize entity_idx,
+                    int center_line, int radius, bool whole);
+Error render_scope(FILE *out, const Index *index, usize entity_idx);
+Error render_callers(FILE *out, const Index *index, usize entity_idx);
+
+/* Utility views. */
 Error render_summary(FILE *out, const Index *index, const char *root_label);
-/* Prints a detailed single-region view with all scopes and linked wires. */
-Error render_region(FILE *out, const Index *index, usize entity_idx,
-                    const RenderOptions *opts);
-/* Prints tokens for one file (line, kind, text). */
 Error render_tokens(FILE *out, const Index *index, usize file_index, bool include_comments);
-/* Prints a heuristic project index as JSON (files, entities, calls). */
 Error render_json(FILE *out, const Index *index, const char *root_label);
 
 #endif

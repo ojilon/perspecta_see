@@ -1,3 +1,5 @@
+> **Superseded historical note:** This log records the earlier structural-mapper stage. Its commands and next steps are not the current CLI contract. See the [current execution-flow session](2026-12-31-execution-flow-cli.md), [journey README](../README.md), and [project README](../../../README.md).
+
 ## Session metadata
 - Date: 2026-12-31
 - Phase: 2–6 (pulled forward to get a usable tool)

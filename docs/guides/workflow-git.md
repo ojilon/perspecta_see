@@ -1,62 +1,48 @@
-# Git workflow and PR plan
+# Git workflow and pull requests
 
-## Branches
+## Small, buildable chunks
 
-- `main` — the stable, buildable line. Only merged PRs land here.
-- Feature branches — one per small feature, named `feature/<short-name>`.
-- Throwaway branches — experiments that may never be merged, named `exp/<name>`.
-- The current branch `refactor/restart_` holds the rewrite. Keep working there
-  until the first PR.
+Work on one branch at a time and land one reviewed concept per commit or small
+set of commits. The current project history includes a structural-mapper rewrite;
+use the current source and README as ground truth, not old branch names or old
+command lists.
 
-## The first PR (one PR, at a stable point)
+A useful feature workflow is:
 
-Before any feature PRs, open **one** first PR to clear out the old browser demo
-and establish the new layout. Checklist:
-
-- [ ] New layout builds with a single command (`build.bat` / `build.sh`)
-- [ ] CLI prints path, size, and line count using the `File` API (`perspecta.exe src\main.c`)
-- [ ] `main.c` no longer uses raw `fopen`
-- [ ] Docs exist: `docs/journey/README.md`, phase files, session template, guides
-- [ ] Old browser demo code removed **or** moved clearly out of the way:
-  - create a tag or archive branch first (e.g. `git branch archive/browser-demo`)
-  - then delete the demo files from the working branch
-  - nothing is lost: the tag/branch keeps the old code
-- [ ] CHANGELOG.md has an Unreleased section
-
-Open this PR against `main`, review it yourself (or with a friend), merge it.
-After it is merged, the rewrite is the project.
-
-## After the first PR
-
-- One branch per small feature.
-- PRs small enough to review in 10 minutes (one concept, one file change at most where possible).
-- Merge at the end of each phase at least — do not let a whole phase sit unmerged.
-- Delete feature branches after merging.
+1. Start from the current base branch and create a short feature branch.
+2. Make the smallest change that can be built and tested.
+3. Run the relevant CLI smoke test and `perspecta demo`.
+4. Commit with an imperative subject, push only that branch, and open a PR when
+   the chunk is ready.
+5. Repeat for the next chunk instead of saving one large final push.
 
 ## Commit messages
 
-Short imperative subject, one line of why when needed:
+Use a short imperative subject and explain why when the change is not obvious:
 
+```text
+Add execution-flow walk command
+
+Keep the current call stack visible so a reader can follow one call at a time.
 ```
-Add File_read_whole to the file API
 
-Read an entire file into a heap buffer so the scanner can
-load source files without byte-by-byte fgetc loops.
-```
+## Before opening a PR
 
-Subject line: imperative mood ("Add", "Fix", "Remove", "Use"), 50–72 chars.
-Body: one paragraph of why, wrapped at 72 chars.
+- The branch builds cleanly with the documented C11 flags.
+- `perspecta demo` passes.
+- Relevant commands were run on a real path, preferably `src` itself.
+- README and other current docs match any changed CLI behavior.
+- Generated binaries, reports, and large datasets are not committed.
+- The change is small enough to review as one concept.
 
-## When NOT to open a PR
+## Experiments
 
-- Half-finished experiments (the code does not compile end to end).
-- Anything that breaks the current phase's definition of done.
-- Spikes to try an idea — use a throwaway `exp/` branch instead; delete it
-  when done, or merge only the parts that survive.
+Use a separate experiment branch for incomplete ideas. An experiment does not
+need to become the project; port only the parts that survive review. Do not
+leave half-finished experiments on the main line.
 
-## Experiment workflow
+## Reviews and releases
 
-1. `git checkout -b exp/try-arena-strings`
-2. Try the idea. It may not compile; that is fine on an exp branch.
-3. Keep what works, throw the rest away, delete the branch.
-4. Port the good parts to a real `feature/` branch and PR it.
+Keep PRs focused, respond to review with small follow-up commits, and merge only
+after the build and smoke tests pass. Create a release tag only after the
+release checklist in [releases-versioning.md](releases-versioning.md) is complete.

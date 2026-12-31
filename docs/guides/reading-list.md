@@ -1,74 +1,47 @@
-# Reading list — what to read and when
+# Reading list for the current CLI
 
-Tied to the phases. Official and primary sources only. Items marked **verify**
-are things I have not confirmed exist under that exact title/link — search for
-them instead of trusting the wording.
+Read beside the code you are changing. The project is C11 first and the current
+goal is an execution-flow reader, not a complete compiler.
 
-## Read now (before or during Phase 1)
+## Foundations
 
-- **Beej's Guide to C** — already in your repo. Read the sections on pointers,
-  memory, and file I/O as you write `file.c`.
-- **`docs/guides/error-handling.md`** and **`docs/guides/code-style.md`** — the
-  conventions this repo follows.
-- **The gcc manual, warnings section** — verify the exact page; search "gcc
-  warning options -Wall -Wextra". Read only the warnings you will use.
+- The C11 standard sections on pointers, arrays, storage duration, and the
+  preprocessor.
+- `docs/guides/code-style.md` for module, naming, ownership, and string rules.
+- `docs/guides/error-handling.md` and `docs/guides/file-lifecycle.md` for the
+  current APIs.
+- The source of `src/token/`, `src/index/`, `src/render/`, and `src/walk/` when
+  changing the reading workflow.
 
-## Read during Phase 2 (foundations)
+## Tokenizer and indexing
 
-- **Articles on arena allocation and data-oriented layering by experienced C
-  programmers** — verify titles/authors. Search "arena allocator C" and
-  "data-oriented design C layers". Read one article, write 5 notes, compare
-  with your `arena.h`.
-- **RAD Debugger base layer** — one file (verify exact directory; look for
-  `base/` or `src/base/` in the repo). 30 minutes, 5 notes on naming, memory,
-  errors.
+- Official compiler documentation for preprocessing directives and C lexical
+  rules. Verify the exact manual page for your compiler.
+- A small C tokenizer or parser description for comparison, while remembering
+  that perspecta_see intentionally uses heuristics rather than a full frontend.
+- The project's own `demo` example as a small, inspectable fixture.
 
-## Read during Phase 3–4 (scanner, tokenizer)
+## Execution-flow reading
 
-- **The gcc manual, preprocessor section** — verify title. Search "gcc
-  preprocessor #include". Read only enough to understand what `#include` lines
-  look like; you are not writing a preprocessor.
-- **cppreference.com** — C standard library reference (verify it is still the
-  primary reference you use). Use for `fopen`, `fread`, `fseek`, `ftell`,
-  `errno`, `strerror`.
+- Basic control-flow and call-stack concepts: what a source-order listing can
+  and cannot tell you about runtime behavior.
+- Basic data-flow and parameter-passing concepts: values, pointers, arrays, and
+  copies. Use this to evaluate the current first-argument notes critically.
+- Official debugger documentation when you need an actual runtime trace.
 
-## Read during Phase 5–6 (indexing)
+## Optional comparisons
 
-- **universal-ctags documentation** — verify title/link. Search "universal-ctags
-  json output". Used to compare your index against ground truth.
-- **Odin source** — one file or directory (verify path under `core/` or
-  `vendor/`). 30 minutes, 5 notes on style.
-
-## Read during Phase 7–8 (views, diagnostics)
-
-- **cppcheck documentation** — verify title/link. Search "cppcheck manual".
-  Read what it checks; used as the comparison baseline for your `check`
-  command.
-
-## Read during Phase 10 (real codebases)
-
-- **GCC manual: preprocessor and warnings** — verify titles. High-level only:
-  how macros are expanded, how the preprocessor runs, how GCC searches
-  functions. GCC itself is too big to read fully; read one directory and one
-  source file.
-- **RAD Debugger** — base layer first (one file), then one source file.
-- **Odin source** — one more file if not already read.
-- **Your local GCC copy** — one directory + one source file (verify path;
-  look under `gcc/`).
-
-## Read during Phase 11–12 (hardening, stabilization)
-
-- Re-read your own session logs — they are your best documentation.
-- Any guide in `docs/guides/` that feels stale; update it.
+Universal ctags or a compiler frontend can provide an independent view of
+symbols and calls. Treat their output as another heuristic/source of evidence,
+not automatic ground truth. Verify command names and options for the version
+you have installed.
 
 ## How to read
 
-- 30 minutes of reading + 5 notes per session (one reading session per week).
-- Notes: what the code does, one naming/ownership idea to copy, one question.
-- If a link or title is uncertain, write "verify" next to it and search rather
-  than guess.
+Spend about 30 minutes reading and write five notes: what the code does, one
+ownership or naming idea, one failure case, one surprise, and one question.
+When a title or path is uncertain, mark it **verify** instead of guessing.
 
-## Postpone for months
-
-- Full C preprocessing, macro expansion engines, type resolution, language
-  servers, GUI, web frontend. These are year-2 topics at the earliest.
+Full preprocessing, complete type resolution, language-server integration, GUI,
+and text editing remain later topics. The current CLI should stay small enough
+to understand and test in one sitting.

@@ -1,46 +1,34 @@
 # Configuration in perspecta_see
 
-Configuration grows in three stages. Start with stage 1; add the next only when
-the current one hurts.
+The current tool uses command-line flags only. There is no runtime
+`perspecta.cfg` parser yet, and no environment-variable configuration.
 
-## Stage 1: CLI flags (now)
+## Current flags
 
-`argc`/`argv` only. Flags like `--format txt|json`, `--output file`,
-`--version`. Zero files to manage; works on Windows and Termux identically.
+Flags are command-specific where that makes sense:
 
-Good for: flags you set once per command.
-
-Bad for: flags you repeat on every command (typing `--output report.json`
-every time gets old).
-
-## Stage 2: a simple key=value config file
-
-A file named `perspecta.cfg` next to the project (or in the user's home
-directory), parsed by hand — no library:
-
-```
-# comment
-format = json
-output = report.json
+```sh
+perspecta scan src --summary
+perspecta scan src --json --output index.json
+perspecta flow src --entry main --depth 2 --limit 6
+perspecta show main src --lines 24
+perspecta walk src --entry main
 ```
 
-Parser sketch: read lines, skip blank lines and lines starting with `#`, split
-on the first `=`, trim spaces around key and value. Store in a small array of
-`{key, value}` pairs; CLI flags override config-file values.
+Run `perspecta --help` for the complete list. Explicit flags are the only
+configuration layer today.
 
-Good for: per-project defaults.
-Bad for: anything that changes per-command.
+## Build configuration is separate
 
-## Stage 3: maybe more later
+`build.cfg` is a human-readable reference for the direct compiler layout. It is
+not read by CMake or `build.bat`; those build files discover `src/*.c`,
+`src/*/*.c`, and `src/*/include` themselves. Do not add a runtime config parser
+by mistake while updating build documentation.
 
-Environment variables (`PERSPECTA_FORMAT`) only if stage 2 is not enough. Do
-not add until a real need appears.
+## Future configuration
 
-## Reasoning
-
-- Start with zero configuration: a new user runs `perspecta scan src` and gets
-  output immediately.
-- Add a config file only when repetition becomes the error you keep making.
-- Parse it yourself: a 20-line parser teaches you file reading and string
-  handling, and needs no dependencies.
-- CLI flags always win over the config file — explicit beats implicit.
+A simple key=value file may be considered later when repeated flags become a
+real annoyance. If that happens, parse it without dependencies, keep it small,
+and make explicit CLI flags override file defaults. Environment variables can
+be considered separately later. Until then, keep configuration out of the
+reading workflow.

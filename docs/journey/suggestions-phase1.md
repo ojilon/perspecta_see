@@ -1,3 +1,5 @@
+> **Historical planning note:** This Phase 1 checklist describes an earlier baseline and is not the current implementation roadmap. See the [current journey README](README.md) and [project README](../../README.md).
+
 # Phase 1 suggestions (aligned with the practical addendum)
 
 This is a **companion to** [phase-01-foundation-i.md](phase-01-foundation-i.md)

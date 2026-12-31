@@ -1,13 +1,13 @@
 # Session log template
 
-Copy this file for each session, e.g. `docs/journey/sessions/2026-01-15-phase-01-session-03.md`,
-then fill it in. One or two lines per field is the target. Never skip the log:
-it is how you resume after a gap.
+Copy this file for a new session, for example
+`docs/journey/sessions/2026-12-31-execution-flow-cli.md`. Keep each field short:
+one or two lines is usually enough. The log is how to resume after a gap.
 
 ## Convention
 
-```
-YYYY-MM-DD | Phase N, Session M | <one-sentence summary>
+```text
+YYYY-MM-DD | current phase or chunk | one-sentence summary
 
 What I did:
 - one line
@@ -17,56 +17,59 @@ What I learned:
 - one line
 
 What is next:
-- one line (the next session's first step)
+- the first small step for the next session
 ```
 
 ## Template
 
-```
+```markdown
 ## Session metadata
 - Date: YYYY-MM-DD
-- Phase: N
-- Session: M
+- Phase: current chunk or historical phase
+- Session: short name
 - Time spent: 20 min / 45 min / ...
 
 ## What I did
-- (one line per change, file, or command)
+- one line per change, file, or command
 
 ## What I learned
-- (one line per insight, gotcha, or question)
+- one line per insight, gotcha, or question
 
 ## What is next
-- (one line: the very first step of the next session)
+- one line: the very first step of the next session
 
 ## State
-- [ ] Compiles clean with `build.bat` / `build.sh`
+- [ ] Direct C11 build or CMake build passes with warnings enabled
+- [ ] Relevant CLI smoke test or demo passes
 - [ ] Visible result confirmed on screen
 - [ ] Session log committed
 ```
 
-## Example (filled in)
+## Example (current CLI)
 
-```
-- Date: 2026-02-03
-- Phase: 1
-- Session: 4
-- Time spent: 25 min
+```markdown
+## Session metadata
+- Date: 2026-12-31
+- Phase: execution-flow CLI
+- Session: focused walk verification
+- Time spent: 30 min
 
 ## What I did
-- Added `File_read_whole` to `src/file.h`
-- Implemented it in `src/file.c` with `fseek`/`ftell`/`malloc` + `fread`
-- Ran `perspecta.exe src\main.c`: prints `bytes read: 1352`
+- Built the module layout with the direct C11 compiler command.
+- Ran `perspecta flow src --depth 1` and a piped `perspecta walk src` session.
 
 ## What I learned
-- `ftell` returns `long`, so size must be stored as `long`, not `int`
-- Always check `fread`'s return against the requested byte count
+- Depth limits keep the first view small.
+- The walk call stack preserves context when entering and leaving a call.
 
 ## What is next
-- Write a tiny `tests/file_read_test.c` that reads `src\error.h` and prints
-  the first 40 bytes
+- Add one focused regression fixture for call navigation.
 
 ## State
-- [x] Compiles clean
-- [x] Visible result confirmed
-- [ ] Committed
+- [x] Direct C11 build passes
+- [x] CLI smoke tests pass
+- [x] Session log committed
 ```
+
+For historical phase logs, retain the original date and label them as history;
+do not rewrite old observations to make them look like current verification.

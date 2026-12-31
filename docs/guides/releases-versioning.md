@@ -1,97 +1,60 @@
 # Releases and versioning
 
-## Versioning
+## Current version
 
-Semantic versioning, starting at `0.x`. While at `0.x`, minor bumps may break
-anything (CLI flags, json layout, error codes). That is fine — the tool is a
-hobby project in active development.
+The executable currently prints `perspecta_see 0.1.0-dev`. The version macro is
+defined directly in `src/main.c` as `PERSPECTA_VERSION`.
 
-| Version | Meaning for perspecta_see |
-| ------- | -------------------------- |
-| 0.1.0   | First usable release: `scan`, `index`, `tokenize`; txt and json output; `--version`. |
-| 0.2.0   | `report`, `check`, `gen` commands; ASCII views; diagnostics. Breaking changes allowed. |
-| 1.0.0   | Stable CLI and json schema; documented commands; breaking changes require a major bump. |
+There is no `VERSION` file, generated `src/version.h`, or `src/version.c` in the
+current build. Do not follow the old generated-version instructions.
 
-## Embedding the version
+## Version policy
 
-A `--version` flag prints the version, e.g. `perspecta_see 0.1.0`.
+Semantic versioning is a useful target, but this is still a `0.x` development
+project. CLI flags and the JSON layout may change while the tool is maturing.
 
-Simple way without extra tooling: keep a `VERSION` file at the repo root
-containing `0.1.0`, and generate `src/version.h` from it in the build script:
+A reasonable release sequence is:
 
-```bat
-:: build.bat (Windows)
-@echo off
-set /p VER=<VERSION
-echo #define PERSPECTA_VERSION "%VER%" > src\version.h
-gcc -std=c11 -Wall -Wextra -o perspecta.exe src\main.c src\error.c src\file.c src\version.c
-```
+| Version | Meaning |
+| --- | --- |
+| `0.1.0` | First usable execution-flow reader with the documented `walk`, `flow`, `scan`/`map`, `show`, `tokenize`, and `demo` commands. |
+| `0.2.0` | Later reading/navigation improvements; exact commands should be chosen from demonstrated needs, not promised in advance. |
+| `1.0.0` | Stable documented CLI and JSON schema after real-codebase testing. |
 
-`src/version.c` simply prints it:
+The old `report`, `check`, `gen`, and `index` command list is not the current
+command set. There is no `index` CLI command; indexing is used by the other
+commands.
 
-```c
-#include <stdio.h>
-#include "version.h"
+## Build checks
 
-void print_version(void) {
-    printf("perspecta_see %s\n", PERSPECTA_VERSION);
-}
-```
+Use the module-aware build in [../../README.md](../../README.md). CMake and
+`build.bat` discover the current sources. A direct Unix build needs every
+`src/*/include` directory on the include path.
 
-`main.c` checks `--version` first and calls `print_version()`. The generated
-`version.h` should be gitignored (add `src/version.h` to `.gitignore`).
+Before a release:
 
-On Termux the same idea with `sh`:
+- Build with `-std=c11 -Wall -Wextra -Wpedantic` and no warnings.
+- Run `perspecta demo` and its self-tests.
+- Smoke-test `scan`, `flow`, `show`, and piped `walk` commands on `src`.
+- Validate `scan src --json` as JSON and check that its schema is intentional.
+- Update `CHANGELOG.md` and the version macro together.
+- Record any platform that was not actually tested.
 
-```sh
-# build.sh
-VER=$(cat VERSION)
-echo "#define PERSPECTA_VERSION \"$VER\"" > src/version.h
-gcc -std=c11 -Wall -Wextra -o perspecta src/main.c src/error.c src/file.c src/version.c
-```
+An AddressSanitizer/UndefinedBehaviorSanitizer build is useful for development,
+but it is not a substitute for testing on each target platform.
 
-## Build flags
+## JSON schema
 
-Development (warnings-heavy):
-
-```
-gcc -std=c11 -Wall -Wextra -Wpedantic -g -O0
-```
-
-Release:
-
-```
-gcc -std=c11 -Wall -Wextra -O2 -DNDEBUG
-```
-
-On Windows you may also need `-D_CRT_SECURE_NO_WARNINGS` for the CRT functions.
-Consider `-Wconversion -Wshadow -Wformat=2` once the codebase is stable
-(they are noisy early on — add them gradually).
-
-Debug vs release script: keep two scripts, `build.bat`/`build.sh` (debug, fast
-to compile) and `build-release.bat`/`build-release.sh` (release, `-O2`).
-
-## JSON schema stability
-
-The json output carries a schema version field:
-
-```json
-{
-  "schema": 1,
-  "files": [ ... ],
-  "summary": { ... }
-}
-```
-
-Rule: whenever the json format changes (field added, removed, or retyped), bump
-the `schema` integer. Consumers of json can check the field and adapt. Do not
-change the format without bumping `schema`.
+The current JSON output has `"schema": 2` and includes files, entities, and
+calls. It is explicitly marked as heuristic. When a field is added, removed, or
+retyped, bump the schema integer and update the changelog. Consumers should not
+assume that a resolved call is a complete type-checked call graph.
 
 ## Release checklist
 
-- [ ] Builds clean with warnings on (`-Wall -Wextra -Wpedantic`)
-- [ ] Test programs pass
-- [ ] `CHANGELOG.md` updated for the version
-- [ ] `VERSION` file updated; `src/version.h` regenerated
-- [ ] Git tag created (`v0.1.0`, `v0.2.0`, ...)
-- [ ] Short release notes written (what ships, what is explicitly not supported)
+- [ ] Clean C11 build with warnings enabled.
+- [ ] `demo` and CLI smoke tests pass.
+- [ ] JSON parses and its schema is documented.
+- [ ] README, CHANGELOG, and relevant guides match the commands.
+- [ ] Version macro and release notes are updated.
+- [ ] Git tag created only after the release contents are verified.

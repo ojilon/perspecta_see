@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 10: Reading real codebases (~4 weeks)
 
 Run the tool on the RAD Debugger, Odin core/vendor, and your local GCC copy.
