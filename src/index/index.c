@@ -33,6 +33,39 @@ const char *index_storage_name(StorageKind storage) {
     return "?";
 }
 
+const char *index_step_kind_name(StepKind kind) {
+    switch (kind) {
+        case STEP_CALL:   return "call";
+        case STEP_BRANCH: return "branch";
+        case STEP_LOOP:   return "loop";
+        case STEP_RETURN: return "return";
+    }
+    return "?";
+}
+
+String index_source_line(const Index *index, usize file_index, int line) {
+    if (index == NULL || line < 1 || file_index >= index->files.count) {
+        return STRING_EMPTY;
+    }
+    const FileEntry *fe = VEC_AT_CONST(&index->files, FileEntry, file_index);
+    if (fe == NULL || fe->source == NULL) {
+        return STRING_EMPTY;
+    }
+    usize start = 0;
+    int current = 1;
+    while (start < fe->source_size && current < line) {
+        if (fe->source[start] == '\n') ++current;
+        ++start;
+    }
+    if (current != line || start >= fe->source_size) {
+        return STRING_EMPTY;
+    }
+    usize end = start;
+    while (end < fe->source_size && fe->source[end] != '\n') ++end;
+    if (end > start && fe->source[end - 1] == '\r') --end;
+    return string_from_range((const char *)fe->source + start, end - start);
+}
+
 Error index_init(Index *self, Arena *arena) {
     if (self == NULL || arena == NULL) {
         return ERROR(ERR_INVALID_ARGUMENT, "invalid index_init arguments");
@@ -44,7 +77,9 @@ Error index_init(Index *self, Arena *arena) {
     if (!error_is_ok(&err)) return err;
     err = vec_init(&self->scopes, arena, sizeof(Scope), 32);
     if (!error_is_ok(&err)) return err;
-    return vec_init(&self->calls, arena, sizeof(CallSite), 64);
+    err = vec_init(&self->calls, arena, sizeof(CallSite), 64);
+    if (!error_is_ok(&err)) return err;
+    return vec_init(&self->steps, arena, sizeof(FlowStep), 128);
 }
 
 void index_free(Index *self) {
@@ -55,6 +90,7 @@ void index_free(Index *self) {
     vec_clear(&self->entities);
     vec_clear(&self->scopes);
     vec_clear(&self->calls);
+    vec_clear(&self->steps);
 }
 
 static const Token *tok(const Vec *tokens, usize i) {
@@ -451,7 +487,7 @@ static void collect_calls(Index *self, usize caller_idx, const Vec *tokens,
         }
 
         CallSite call = { caller_idx, NO_INDEX, t->text, arg, STRING_EMPTY,
-                          arg_count, t->line, false, false };
+                          STRING_EMPTY, arg_count, t->line, i, false, false };
         (void)vec_push(&self->calls, &call, NULL);
     }
 }
@@ -866,6 +902,228 @@ static String make_binding_note(Index *self, const CallSite *call, const Entity 
     return string_from_cstr(copy);
 }
 
+static void append_text(char *buf, usize *used, usize cap, const char *add) {
+    if (*used >= cap) return;
+    usize avail = cap - *used;
+    int n = snprintf(buf + *used, avail, "%s", add);
+    if (n > 0) *used += (usize)n < avail ? (usize)n : avail - 1;
+}
+
+/* Detects a cast on the first argument and notes the expected parameter shape.
+ * Heuristic: no type system, but enough to make data movement visible. */
+static String make_conversion_note(Index *self, const CallSite *call, const Entity *callee) {
+    char buf[128];
+    usize used = 0;
+    buf[0] = '\0';
+
+    if (call->arg.length > 2 && call->arg.data != NULL && call->arg.data[0] == '(') {
+        usize close = 1;
+        while (close < call->arg.length && call->arg.data[close] != ')') {
+            char c = call->arg.data[close];
+            if (c == '=' || c == '!' || c == '&' || c == '|') {
+                close = 0;
+                break;
+            }
+            ++close;
+        }
+        if (close > 1 && close < call->arg.length) {
+            String inner = string_from_range(call->arg.data + 1, close - 1);
+            bool looks_like_type = string_contains_char(inner, '*') ||
+                                   string_ends_with_cstr(inner, "_t");
+            for (usize k = 0; k < inner.length && !looks_like_type; ++k) {
+                char c = inner.data[k];
+                if ((c >= 'A' && c <= 'Z') || c == ' ') looks_like_type = true;
+            }
+            if (looks_like_type) {
+                char cast[48];
+                usize n = string_copy_into(string_from_range(call->arg.data, close + 1),
+                                           cast, sizeof(cast));
+                if (n > 0) {
+                    append_text(buf, &used, sizeof(buf), "cast ");
+                    append_text(buf, &used, sizeof(buf), cast);
+                }
+            }
+        }
+    }
+
+    if (callee != NULL && callee->scope_index != NO_INDEX) {
+        const Scope *scope = VEC_AT_CONST(&self->scopes, Scope, callee->scope_index);
+        if (scope != NULL && scope->vars.count > 0) {
+            const ScopeVar *param = VEC_AT_CONST(&scope->vars, ScopeVar, 0);
+            const char *shape = NULL;
+            if (param->storage == STORAGE_COPY) shape = "by-value copy";
+            else if (param->storage == STORAGE_PTR) shape = "pointer param";
+            else if (param->storage == STORAGE_ARRAY) shape = "array param";
+            if (shape != NULL) {
+                if (used > 0) append_text(buf, &used, sizeof(buf), "; ");
+                append_text(buf, &used, sizeof(buf), shape);
+            }
+        }
+    }
+
+    buf[used < sizeof(buf) ? used : sizeof(buf) - 1] = '\0';
+    const char *copy = (const char *)arena_copy(self->arena, buf, strlen(buf) + 1);
+    return copy != NULL ? string_from_cstr(copy) : STRING_EMPTY;
+}
+
+/* Collects calls, branches, loops and returns in source order for each
+ * function. This is the reading guide used by `flow` and `walk`. */
+static Error build_steps(Index *self) {
+    static const char *const BRANCH_WORDS[] = { "if", "else", "switch", "case", "default" };
+    static const char *const LOOP_WORDS[] = { "for", "while", "do" };
+
+    for (usize e = 0; e < self->entities.count; ++e) {
+        const Entity *ent = VEC_AT_CONST(&self->entities, Entity, e);
+        if (ent->kind != ENT_FUNCTION || ent->body_start == NO_INDEX ||
+            ent->body_end == NO_INDEX) {
+            continue;
+        }
+        const FileEntry *fe = VEC_AT_CONST(&self->files, FileEntry, ent->file_index);
+        const Vec *tokens = &fe->tokens;
+
+        typedef struct {
+            usize token;
+            StepKind kind;
+            usize call_index;
+        } Event;
+        Vec events = {0};
+        Error err = vec_init(&events, self->arena, sizeof(Event), 32);
+        if (!error_is_ok(&err)) return err;
+
+        for (usize c = 0; c < self->calls.count; ++c) {
+            const CallSite *call = VEC_AT_CONST(&self->calls, CallSite, c);
+            if (call->caller != e) continue;
+            Event ev = { call->token_index, STEP_CALL, c };
+            err = vec_push(&events, &ev, NULL);
+            if (!error_is_ok(&err)) return err;
+        }
+        for (usize t = ent->body_start + 1; t < ent->body_end; ++t) {
+            const Token *tok_t = tok(tokens, t);
+            if (tok_t->kind != TOK_KEYWORD) continue;
+            /* Treat `else if` as one branch, keeping the full condition. */
+            if (string_equals_cstr(tok_t->text, "else")) {
+                usize after_else = next_code(tokens, t + 1);
+                if (after_else != NO_INDEX && after_else < ent->body_end &&
+                    token_is_word(tok(tokens, after_else), "if")) {
+                    continue;
+                }
+            }
+            StepKind kind = STEP_RETURN;
+            bool notable = string_equals_cstr(tok_t->text, "return");
+            if (!notable) {
+                for (usize k = 0; k < sizeof(BRANCH_WORDS) / sizeof(BRANCH_WORDS[0]); ++k) {
+                    if (string_equals_cstr(tok_t->text, BRANCH_WORDS[k])) {
+                        kind = STEP_BRANCH;
+                        notable = true;
+                        break;
+                    }
+                }
+            }
+            if (!notable) {
+                for (usize k = 0; k < sizeof(LOOP_WORDS) / sizeof(LOOP_WORDS[0]); ++k) {
+                    if (string_equals_cstr(tok_t->text, LOOP_WORDS[k])) {
+                        kind = STEP_LOOP;
+                        notable = true;
+                        break;
+                    }
+                }
+            }
+            if (notable) {
+                Event ev = { t, kind, NO_INDEX };
+                err = vec_push(&events, &ev, NULL);
+                if (!error_is_ok(&err)) return err;
+            }
+        }
+
+        /* Insertion sort keeps events in source order (small lists per function). */
+        for (usize a = 1; a < events.count; ++a) {
+            Event cur = *VEC_AT(&events, Event, a);
+            usize b = a;
+            while (b > 0 && VEC_AT(&events, Event, b - 1)->token > cur.token) {
+                *VEC_AT(&events, Event, b) = *VEC_AT(&events, Event, b - 1);
+                --b;
+            }
+            *VEC_AT(&events, Event, b) = cur;
+        }
+
+        usize limit = events.count < 128 ? events.count : 128;
+        for (usize s = 0; s < limit; ++s) {
+            Event ev = *VEC_AT(&events, Event, s);
+            String text = STRING_EMPTY;
+            String note = STRING_EMPTY;
+            int line = tok(tokens, ev.token)->line;
+
+            if (ev.kind == STEP_CALL) {
+                const CallSite *call = VEC_AT_CONST(&self->calls, CallSite, ev.call_index);
+                usize open_paren = next_code(tokens, ev.token + 1);
+                usize close = open_paren == NO_INDEX ? NO_INDEX :
+                              matching_close(tokens, open_paren, "(", ")");
+                text = join_tokens(self->arena, tokens, ev.token,
+                                   close == NO_INDEX ? ev.token + 1 : close + 1, 100);
+                note = call->bind;
+                if (call->conversion.length > 0) {
+                    char combined[220];
+                    usize n = string_copy_into(call->bind, combined, sizeof(combined) - 1);
+                    if (n > 0 && n + 2 < sizeof(combined)) {
+                        memcpy(combined + n, "; ", 2);
+                        n += 2;
+                    }
+                    usize m = string_copy_into(call->conversion, combined + n,
+                                               sizeof(combined) - n - 1);
+                    combined[n + m] = '\0';
+                    const char *copy = (const char *)arena_copy(self->arena, combined,
+                                                                n + m + 1);
+                    if (copy != NULL) note = string_from_cstr(copy);
+                }
+            } else {
+                /* Header of the control statement, up to ')' or ';' or '{'. */
+                usize end = ev.token + 1;
+                int depth = 0;
+                while (end < ent->body_end) {
+                    const Token *ct = tok(tokens, end);
+                    if (token_is_punct(ct, "(") || token_is_punct(ct, "[")) ++depth;
+                    else if (token_is_punct(ct, ")") || token_is_punct(ct, "]")) {
+                        if (depth > 0) --depth;
+                        if (depth == 0) { ++end; break; }
+                    } else if (depth == 0 && (token_is_punct(ct, "{") ||
+                                              token_is_punct(ct, ";") ||
+                                              token_is_punct(ct, ":"))) {
+                        break;
+                    }
+                    ++end;
+                }
+                text = join_tokens(self->arena, tokens, ev.token, end, 90);
+                note = string_from_cstr(index_step_kind_name(ev.kind));
+            }
+
+            FlowStep step = { e, ev.kind, line, ev.call_index, ev.token, text, note };
+            err = vec_push(&self->steps, &step, NULL);
+            if (!error_is_ok(&err)) return err;
+        }
+    }
+    return ERROR_OK;
+}
+
+void index_steps_for(const Index *index, usize entity_idx,
+                     usize *out_start, usize *out_count) {
+    if (out_start != NULL) *out_start = 0;
+    if (out_count != NULL) *out_count = 0;
+    if (index == NULL) return;
+    usize start = 0;
+    while (start < index->steps.count &&
+           VEC_AT_CONST(&index->steps, FlowStep, start)->entity != entity_idx) {
+        ++start;
+    }
+    if (start >= index->steps.count) return;
+    usize count = 0;
+    while (start + count < index->steps.count &&
+           VEC_AT_CONST(&index->steps, FlowStep, start + count)->entity == entity_idx) {
+        ++count;
+    }
+    if (out_start != NULL) *out_start = start;
+    if (out_count != NULL) *out_count = count;
+}
+
 Error index_resolve(Index *self) {
     if (self == NULL) {
         return ERROR(ERR_INVALID_ARGUMENT, "NULL Index");
@@ -927,13 +1185,12 @@ Error index_resolve(Index *self) {
             call->callee = callee_idx;
             call->same_file = (caller->file_index == callee->file_index);
             call->bind = make_binding_note(self, call, callee);
-            VEC_AT(&self->entities, Entity, callee_idx)->call_count++;
-            VEC_AT(&self->entities, Entity, call->caller)->call_count++;
+            call->conversion = make_conversion_note(self, call, callee);
         } else {
             call->is_external = true;
             call->bind = string_from_cstr("[external / stdlib]");
-            VEC_AT(&self->entities, Entity, call->caller)->call_count++;
         }
+        VEC_AT(&self->entities, Entity, call->caller)->call_count++;
     }
 
     /* Fill parameter/local read & write counts. */
@@ -943,5 +1200,5 @@ Error index_resolve(Index *self) {
             compute_reads_writes(self, i);
         }
     }
-    return ERROR_OK;
+    return build_steps(self);
 }

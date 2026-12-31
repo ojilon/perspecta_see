@@ -80,12 +80,33 @@ typedef struct {
     usize callee;     /* entity index or PERSPECTA_NO_INDEX */
     String name;
     String arg;       /* first argument expression (borrowed from source) */
-    String bind;      /* arena-owned binding note */
+    String bind;      /* arena-owned binding note: arg -> first parameter */
+    String conversion;/* arena-owned note on casts / storage shape */
     int arg_count;
     int line;
+    usize token_index;/* token index of the call identifier in its file */
     bool same_file;
     bool is_external;
 } CallSite;
+
+/* One notable thing that happens while a function runs, in source order.
+ * Steps are a guide for reading, not a full control-flow graph. */
+typedef enum {
+    STEP_CALL,
+    STEP_BRANCH, /* if / else / switch / case */
+    STEP_LOOP,   /* for / while / do */
+    STEP_RETURN
+} StepKind;
+
+typedef struct {
+    usize entity;     /* owning function entity index */
+    StepKind kind;
+    int line;
+    usize call_index; /* PERSPECTA_NO_INDEX unless STEP_CALL */
+    usize token_index;
+    String text;      /* compact source expression, arena-owned */
+    String note;      /* short execution/data note, arena-owned */
+} FlowStep;
 
 /* All storage (source bytes, strings, paths, Vec backing blocks) is owned by
  * `arena`. index_free clears the Vecs; freeing `arena` releases all memory. */
@@ -95,10 +116,17 @@ typedef struct {
     Vec entities; /* Entity */
     Vec scopes;   /* Scope */
     Vec calls;    /* CallSite */
+    Vec steps;    /* FlowStep; execution-order skeleton per function */
 } Index;
 
 const char *index_entity_kind_name(EntityKind kind);
 const char *index_storage_name(StorageKind storage);
+const char *index_step_kind_name(StepKind kind);
+/* Borrowed view of the 1-based source line without its trailing newline. */
+String index_source_line(const Index *index, usize file_index, int line);
+/* Range into Index::steps for one function (steps are stored in source order). */
+void index_steps_for(const Index *index, usize entity_idx,
+                     usize *out_start, usize *out_count);
 
 Error index_init(Index *self, Arena *arena);
 void index_free(Index *self);

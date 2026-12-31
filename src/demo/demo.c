@@ -115,7 +115,28 @@ Error demo_run(FILE *out) {
         arena_free(&arena);
         return ERROR(ERR_INTERNAL, "self-test failed: example index/linking");
     }
-    fputs("  [ok] index: main, expose, Array, and call link expose -> definition\n\n", out);
+    fputs("  [ok] index: main, expose, Array, and call link expose -> definition\n", out);
+
+    bool found_step = false, found_line = false;
+    for (usize i = 0; i < index.steps.count; ++i) {
+        const FlowStep *s = VEC_AT_CONST(&index.steps, FlowStep, i);
+        if (s->kind == STEP_CALL && s->call_index != PERSPECTA_NO_INDEX) {
+            const CallSite *c = VEC_AT_CONST(&index.calls, CallSite, s->call_index);
+            if (string_equals_cstr(c->name, "expose")) found_step = true;
+        }
+    }
+    for (usize i = 0; i < index.entities.count; ++i) {
+        const Entity *e = VEC_AT_CONST(&index.entities, Entity, i);
+        if (e->kind == ENT_FUNCTION && string_equals_cstr(e->name, "main")) {
+            String first = index_source_line(&index, e->file_index, e->line_start);
+            if (string_starts_with_cstr(first, "int main(")) found_line = true;
+        }
+    }
+    if (!found_step || !found_line) {
+        arena_free(&arena);
+        return ERROR(ERR_INTERNAL, "self-test failed: execution steps / source lines");
+    }
+    fputs("  [ok] steps: expose call in execution order + aligned source lines\n\n", out);
 
     RenderOptions opts = render_options_default();
     opts.root_label = "demo/array_expose.c";
