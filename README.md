@@ -104,7 +104,8 @@ This is a structural reader, not a compiler frontend:
   pointers, arrays, `{}` initializers), not from a full declaration parser.
   Nested or unnamed structs may produce duplicate or incomplete entities.
 - No full preprocessor, no type checking, no control-flow graph.
-- The CLI arena defaults to 16 MiB (`PERSPECTA_ARENA_BYTES` can override it).
+- The CLI arena is a compile-time 16 MiB (`PERSPECTA_ARENA_BYTES` in
+  `src/main.c`); it is not runtime-configurable yet.
 
 Parked ideas live in `docs/ideas/BACKLOG.md`.
 
