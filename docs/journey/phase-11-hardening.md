@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 11: Hardening (~3 weeks)
 
 Performance on large trees on a low-end machine, error messages, tests, docs.

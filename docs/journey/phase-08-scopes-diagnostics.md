@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 8: Scopes and diagnostics (~4 weeks)
 
 Simple scope tracking, catching simple issues (unclosed braces, unused statics,

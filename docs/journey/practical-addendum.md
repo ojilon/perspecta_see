@@ -1,3 +1,5 @@
+> **Historical planning note:** The baseline and phase instructions below predate the current execution-flow CLI. Use the [current journey README](README.md) and [project README](../../README.md) for the active state.
+
 # Practical addendum: from code reader to tool-building foundation
 
 This is a **proposed companion**, not a rewrite of the journey. Keep the

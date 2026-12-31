@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 1: Foundation I (~4 weeks)
 
 Finish the error and file APIs (open, close, read whole, read chunks), add

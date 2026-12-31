@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 5: Function and include indexing (~4 weeks)
 
 Heuristic function-definition finder, include graph, `index.json`. Compare

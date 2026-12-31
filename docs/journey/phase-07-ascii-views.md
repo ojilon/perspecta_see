@@ -1,3 +1,5 @@
+> **Historical plan:** This file predates the current execution-flow CLI and may describe old commands or a different baseline. See the [current journey README](README.md) and [project README](../../README.md) before following it.
+
 # Phase 7: ASCII views (~3 weeks)
 
 Tree views, include graph and call graph in ASCII, and a `report` command.
