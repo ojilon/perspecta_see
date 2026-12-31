@@ -1,26 +1,59 @@
 # File handle lifecycle contract
 
-## `{0}` means closed 
-A `File` value initialized as `File f = {0};` (or with all fields zeroed) is considered **closed**:
+The public API is declared in `src/file/include/file.h`.
+
+## Initial state
+
+`File f = {0};` is the normal closed starting state:
 
 - `f.handle == NULL`
 - `f.path == NULL`
 - `f.is_open == false`
 
-Which is the only valid starting state for a `File` object.
-Callers musr initialize every `File` they declase beofre passing it to `File_open`.
+Initialize the object before passing it to `File_open`.
 
-## File_open requirements
-`File_open(&f, path, mode)` requires `f` to be closed (`f is_open == false`).
+## Opening
 
-- On success: `f.hadle` is set. `f.path` stores the borrwoed `path` pointer.
-- On failure: `f` is left closed (`handle == NULL`, `is_open == false`) and an `Error` is returned. No handle is leaked.
-- Calling `File_open` on an already-open object is **not supported** in phase 1: it resets the object and loses the previous handle. Close first, then reopen.
+```c
+Error err = File_open(&f, path, "rb");
+if (!error_is_ok(&err)) {
+    /* handle the error */
+}
+```
 
-## `path` is borrowed
+On success, `f.handle` is open, `f.is_open` is true, and `f.path` borrows the
+caller's `path` pointer. The pointer must remain valid while the file is open.
 
-`File_open` does not copy `path`. The caller's pointer must remain valid for the entire lifetime the `File` is open. Do not pass a stack buffer that goes out of scope before `File_close`.
+`File_open` currently resets the object fields before calling `fopen`. Calling
+it on an already-open object therefore loses the old handle. This is a known
+limitation: close the old file first, and do not use reopen-on-open as a
+lifecycle pattern.
 
-## Who closes
+On a failed open, the object is left closed and an `Error` is returned. The
+error can include the saved `errno` in `system_code`.
 
-The caller that opened the file is responsible for calling `File_close(&f)` exactly once per successful open, on every path including error and early return. `File_close` on an already close object is a no-op and returns `ERROR_OK` (safe to call twice).
+## Reading
+
+`File_read_whole` reads the remaining bytes into an arena:
+
+```c
+Error err = File_read_whole(&f, &arena, &bytes, &size);
+```
+
+The returned `bytes` buffer is arena-owned and has a trailing NUL byte. `size`
+is the number of source bytes and does not include that NUL. The arena must
+outlive the buffer. Do not individually free the buffer.
+
+## Closing
+
+The caller that opened the file closes it on every path, including errors and
+early returns:
+
+```c
+Error close_err = File_close(&f);
+```
+
+`File_close` on an already-closed object is a no-op returning `ERROR_OK`, so a
+second close is safe. On a close failure, it clears the handle fields and
+returns an error with the saved system cause; the old handle must not be used
+again.

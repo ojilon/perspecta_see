@@ -1,116 +1,190 @@
 # perspecta_see
 
-ASCII structural maps for C codebases — pure C11, no dependencies beyond the
-C standard library and CMake (or a plain `gcc` command).
+`perspecta_see` is a pure-C11 command-line reader for C codebases. It is built
+around a different question from a file tree: **what happens when I start at
+`main` and follow the code?**
 
-`perspecta_see` scans a directory (or single `.c`/`.h` file), indexes
-functions, prototypes, structs, enums, globals, macros and includes, links
-call sites to definitions, and renders a region-based structural map with call
-wiring, parameter-binding notes and scope summaries.
+The tool indexes C and header files, then presents a small, moderated view of
+source-order calls, branches, loops, returns, scopes, and argument/parameter
+notes. It is a reading tool first, not a text editor. Text editing is not part
+of the current scope.
+
+The index is heuristic. It is useful for navigating and asking questions, but
+it is not a compiler, preprocessor, type checker, or runtime tracer.
 
 ## Build
+
+There are no dependencies beyond the C standard library and a C11 compiler.
 
 With CMake:
 
 ```sh
-cmake -B build
+cmake -S . -B build
 cmake --build build
 ```
 
-On Windows you can also run `build.bat` (uses `gcc` directly and writes
-`perspecta.exe` in the repo root). The compiler flags include
-`-std=c11 -Wall -Wextra -Wpedantic`.
-
-## Usage
+On Windows, `build.bat` discovers the module layout and writes
+`perspecta.exe` in the repository root. On a Unix-like system, a direct build
+also works without CMake:
 
 ```sh
-./build/perspecta scan src                 # full structural map of a tree
-./build/perspecta scan src --summary       # per-file line/byte/entity counts
-./build/perspecta show --region main --calls --scopes
-./build/perspecta show --region File_open src/file/file.c
-./build/perspecta scan src --json --output map.json
-./build/perspecta tokenize src/main.c      # token stream dump
-./build/perspecta demo                     # self-test + embedded example map
-./build/perspecta --help
+mkdir -p build
+cc -std=c11 -Wall -Wextra -Wpedantic -g \
+  $(find src -name '*.c') \
+  $(for d in src/*/include; do echo -n "-I$d "; done) \
+  -o build/perspecta
 ```
 
-`scan`, `map` and `show` accept:
+The executable is named `perspecta` (or `perspecta.exe` on Windows).
 
-| Flag | Effect |
-| ---- | ------ |
-| `--region <name>` | Focus on one entity and its direct callers/callees |
-| `--calls` / `--no-calls` | Show or hide call wiring |
-| `--scopes` / `--no-scopes` | Show or hide scope details |
-| `--defs` / `--no-defs` | Show or hide includes/macros |
-| `--summary` | Print per-file summary instead of the map |
-| `--json` | Emit JSON instead of ASCII |
-| `--map` | Select the map view explicitly |
-| `--all` | No default depth / wire / entity caps |
-| `--output <file>` | Write output to a UTF-8 file |
+## A short reading session
 
-With no `--region`, the map orders regions breadth-first from `main` (capped at
-48 regions) followed by remaining entities by group/file/line. Focused
-`--region` views show only the focused region and its direct neighbours.
+Start with a compact inventory, then follow one entry point. Do not start by
+dumping the whole tree.
+
+```sh
+./build/perspecta scan src
+./build/perspecta flow src --entry main --depth 2
+./build/perspecta show main src --lines 24
+./build/perspecta walk src
+```
+
+`flow` is a static call/reading tree. `walk` keeps a call stack and lets you
+move one source-order step at a time. In `walk`, type `help` for commands:
+
+```text
+next / n                 advance one step
+prev / p                 go back one step
+into <step>              enter the call at that step
+back / b                 return to the calling function
+source [line]            show aligned source, optionally around a line
+scope                    show parameters and locals
+data                     show call/argument notes
+callers                  show known callers
+list [text]              list functions, optionally filtered
+goto <name>              jump to a function by name
+where                    show the current call stack
+quit / q                 leave
+```
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `perspecta scan <path>` | Compact file/function inventory and reachable functions from the entry point. |
+| `perspecta map <path>` | Alias for `scan`. |
+| `perspecta flow <path>` | Depth-limited static call tree beginning at `main` or `--entry`. |
+| `perspecta show <name> <path>` | Aligned source, scope, callers, and execution steps for one entity. |
+| `perspecta show <path> --region <name>` | Equivalent focused form. |
+| `perspecta walk <path>` | Interactive, one-step-at-a-time reading with a call stack. |
+| `perspecta tokenize <file.c>` | Token stream with line and column information. |
+| `perspecta demo` | Self-tests and a small embedded C example. |
+| `perspecta --help` / `--version` | Usage and version. |
+
+### Options
+
+| Option | Effect |
+| --- | --- |
+| `--entry <name>` | Choose the starting function for `flow` and `walk` (default `main`). |
+| `--depth <n>` | Limit call expansion in `flow` (default `2`). |
+| `--limit <n>` | Limit steps shown per function in `flow` (default `6`). |
+| `--lines <n>` | Limit source lines in `show` (default `24`). |
+| `--region <name>` | Focus `show` on a function or other indexed entity. |
+| `--source` | Include source excerpts in `flow`. |
+| `--scope` / `--scopes` | Include parameter/local details in `flow`. |
+| `--no-scopes` | Hide scope details in `flow`. |
+| `--data` / `--no-data` | Show or hide argument/parameter and conversion notes. |
+| `--calls` / `--no-calls` | Show or hide call/control steps. |
+| `--all` | Explicitly lift display caps; use only when you want a larger dump. |
+| `--summary` | Print a compact per-file line/byte summary. |
+| `--json` | Emit the heuristic project index as JSON (schema 2). |
+| `--output <file>` | Write the text report to a file instead of standard output. |
+
+Older `--defs`, `--no-defs`, and `--map` options are accepted for compatibility;
+the old box-drawing map is no longer the default view.
+
+## What the views mean
+
+A typical flow view keeps source-like lines and annotations instead of decorative
+boxes:
+
+```text
+perspecta flow · src · entry: main · depth 2
+
+main  main.c:...  (34 steps)
+  int main(int argc, char **argv)
+   1  L...  call    helper(value)   [value -> int value; by-value copy]
+   2  L...  branch  if (ready)
+   ... 28 more steps (walk to step through)
+  -> helper  helper.c:...  (.. steps)
+```
+
+The important distinction is:
+
+- **Source order** is the order in the function body, not a predicted runtime
+  schedule.
+- **Branches and loops** are possible paths to inspect, not proof that they run.
+- **`->`** means a resolved call edge in the heuristic index.
+- **`[conditional: ...]`** marks source inside an active `#if`/`#ifdef` region;
+  the condition is not evaluated.
+- **Data notes** describe the first-argument/first-parameter heuristic and
+  storage shape. They are navigation hints, not a complete data-flow analysis.
+
+Use `walk` when you need to inspect one call and its context without seeing the
+whole graph.
 
 ## Module layout
-
-Every module has its own folder and a self-contained header:
 
 ```text
 src/
   main.c                     CLI entry point
   types/include/types.h      fixed-width aliases (u8, usize, ...)
-  error/                     Error + ErrorCode
-  file/                      File handle and whole-file read
-  arena/                     bump allocator (owns all allocations)
-  strview/                   String view helpers
+  error/                     Error and ErrorCode
+  file/                      File handle and whole-file reads
+  arena/                     bump allocator
+  strview/                   borrowed String views
   vec/                       arena-backed dynamic vector
-  path/                      dir walk, path helpers, recursive file scan
+  path/                      directory walking and .c/.h collection
   token/                     C tokenizer
-  index/                     parser / indexer / call linker
-  render/                    ASCII and JSON renderers
-  demo/                      self-test and embedded example
+  index/                     heuristic parser, call linker, and FlowStep index
+  render/                    moderated text, source, scope, and JSON views
+  walk/                      interactive call-stack walkthrough
+  demo/                      self-tests and embedded example
 ```
 
-Each module is `src/<module>/<module>.c` with `src/<module>/include/<module>.h`.
-Both `CMakeLists.txt` and `build.bat` discover new module folders
-automatically.
+Each module normally has `src/<module>/<module>.c` and
+`src/<module>/include/<module>.h`. CMake and `build.bat` discover that layout.
 
-## Ownership model
+## Ownership and string rules
 
-- The `Index` and all of its collections (files, entities, scopes, calls) are
-  allocated from one `Arena`. Callers create the arena, call
-  `index_build`, and free the arena once at the end. Nothing in the index is
-  individually freed.
-- `Vec` storage is arena-owned, including blocks produced during growth.
-- `File_read_whole` returns a NUL-terminated buffer owned by the arena passed
-  in.
-- `String` values are non-owning views into arena or file buffers; they must
-  not outlive the arena they came from.
+- `Index` collections and their backing storage belong to the caller-provided
+  `Arena`; free the arena once when the index is no longer needed.
+- `Vec` growth also uses arena storage. Do not individually free arena blocks.
+- `File_read_whole` returns an arena-owned, NUL-terminated buffer. Its size does
+  not include the trailing NUL.
+- `String` is a pointer plus length and is **not necessarily NUL-terminated**.
+  Use `%.*s` with the length, `print_str`-style bounded output, or
+  `string_copy_into` when a C string is required. Never pass `String.data`
+  directly to `%s` unless its termination is guaranteed.
 
-## Heuristic limits (deliberate)
+## Deliberate heuristic limits
 
-This is a structural reader, not a compiler frontend:
+This is still a small static analyzer, not a complete C frontend:
 
-- Macros are collected and listed, but never expanded.
-- Calls are matched by name only; same-file definitions win. A name that is
-  not a known struct/enum/macro and has no indexed definition is shown as
-  external. Calls to macros defined in unindexed headers can therefore look
-  like external functions, and Win32-style capitalized calls are treated as
-  external.
-- Struct/enum/type casts are recognized by known type names or by a
-  capitalized/`_t` identifier shape; other typedefs are not resolved.
-- Scope variables and parameters come from declaration shapes (`type name`,
-  pointers, arrays, `{}` initializers), not from a full declaration parser.
-  Nested or unnamed structs may produce duplicate or incomplete entities.
-- No full preprocessor, no type checking, no control-flow graph.
-- The CLI arena is a compile-time 16 MiB (`PERSPECTA_ARENA_BYTES` in
-  `src/main.c`); it is not runtime-configurable yet.
+- Calls are matched by name; definitions are preferred over prototypes, but
+  function pointers, macros, and some cross-file cases remain unresolved.
+- Macros are not expanded and preprocessor conditions are not evaluated.
+- There is no full type system, control-flow graph, or runtime execution.
+- Scope declarations and read/write counts are inferred from token shapes.
+- The CLI currently uses a 16 MiB arena (`PERSPECTA_ARENA_BYTES` in `src/main.c`).
 
-Parked ideas live in `docs/ideas/BACKLOG.md`.
+These limits are why the output labels views as static/heuristic instead of
+claiming a complete runtime explanation.
 
 ## Development
 
-- `docs/guides/code-style.md` — naming, headers, includes, ownership
-- `docs/guides/error-handling.md` — how errors flow through the code
-- `docs/journey/` — one-year plan, session logs, and current state
+- `docs/guides/studying-codebases.md` — a moderated reading workflow.
+- `docs/guides/code-style.md` — C11 style, ownership, and safe string handling.
+- `docs/guides/error-handling.md` — current error propagation conventions.
+- `docs/journey/` — historical planning and session notes; see its README for
+  the current state and superseded material.

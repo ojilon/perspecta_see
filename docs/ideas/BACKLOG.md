@@ -1,34 +1,30 @@
-# Backlog — parked ideas
+# Backlog — parked and future ideas
 
-Put every idea here that is not part of the current phase. If it distracts you
-from today's session, write it down here and continue. Review the backlog only
-at phase boundaries or during buffer weeks.
+The current scope is a pure-C11 CLI for reading C execution flow. Text editing
+is not part of this stage. Keep ideas here when they would distract from the
+current small, buildable chunk.
 
-## Parked (not this year)
+## Next implementation candidates
 
-- Full C preprocessor (macro expansion, `#if`, defined())
-- Full C type resolution (typedef names, struct member types)
-- Language server / IDE integration (VS Code extension)
-- GUI or web frontend (the old browser demo — archived, see below)
-- Incremental indexing (don't re-scan unchanged files)
-- Parallel scanning (threads) — likely too heavy for a Celeron anyway
-- Binary analysis (symbols, DWARF)
-- Windows-specific features (file locking, UTF-16 paths) beyond what gcc needs
-- Plugin system
-- Config file format beyond simple key=value
-- Language support beyond C (C++, Rust, Odin) — parse only C for now
+- Improve name-based call resolution and add regression fixtures for
+  cross-file definitions, prototypes, and unresolved calls.
+- Extend data notes beyond the current first-argument/first-parameter heuristic
+  when the token representation can support it accurately.
+- Add focused tests for conditional compilation, scopes, source windows, and
+  interactive walk navigation.
+- Test the reader on additional small C codebases and record where the
+  representation is unclear.
 
-## Maybe for year 2
+## Parked for later
 
-Decide during Phase 12. Write phase ideas here once the year-2 plan exists.
-
-## Archived: old browser demo
-
-The original browser-based visualizer is moved out of the way before the first
-PR (tag or archive branch first, so nothing is lost). It stays out of the C
-repo unless someone deliberately brings it back.
+- Full C preprocessing and macro expansion.
+- Complete C type resolution and a full control-flow graph.
+- Text editing, an IDE/language server, GUI, or web frontend.
+- Incremental or parallel indexing until there is a measured need.
+- Binary/DWARF analysis and non-C language support.
+- A runtime config file; current configuration is CLI flags only.
 
 ## Rule
 
-Ideas go here, not into today's session. If you want to try something, use a
-throwaway `exp/` branch, not the current phase.
+Write an idea here instead of expanding the current chunk. Port it only after
+a small prototype demonstrates a real reading or maintenance need.
