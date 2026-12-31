@@ -43,15 +43,15 @@ unsafe body.
 
 ## Definition of done (refined)
 
-- [ ] Lifecycle invariants for `File` are written down and checked by a tiny test
-- [ ] `src/types.h` with the fixed-width aliases
+- [x] Lifecycle invariants for `File` are written down and checked by a tiny test
+- [x] `src/types.h` with the fixed-width aliases
 - [ ] `build.sh` / `build.bat` (or equivalent documented commands) on at least one platform
 - [ ] `File_read_chunk` implemented, with at least one fixture
 - [ ] Line/size counting uses a safe read path (chunk preferred); close errors handled
 - [ ] `File_read_whole` present only if needed, with ownership and failure tests
 - [ ] At least one program under `tests/` prints PASS
-- [ ] Clean build with `-Wall -Wextra -Wpedantic`
-- [ ] Session logs present; original Session 12 marked done/skipped
+- [x] Clean build with `-Wall -Wextra -Wpedantic` (verified on this machine)
+- [x] Session logs present; original Session 12 marked done/skipped
 
 ## Style and naming reconciliation
 

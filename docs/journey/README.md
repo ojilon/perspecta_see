@@ -12,13 +12,27 @@ moving on a Celeron PC with Termux on Android, through exams and power cuts.
 
 ## Where the code is today
 
-- `src/error.h`, `src/error.c` — `Error` struct, `ERROR`/`ERROR_OK` macros,
-  `error_print`. Done.
-- `src/file.h`, `src/file.c` — `File` handle wrapping `FILE*`, `File_open`,
-  `File_close`. Chunk and whole-file reads come in Phase 1.
-- `src/main.c` — takes a path, prints path, size, line count. `Count_lines`
-  already uses `File_open` / `File_close` and reads via the handle; the next
-  work is safer lifecycle contracts and chunk-based reading (see suggestions).
+The code moved past the Phase 1 baseline into a working pure-C structural
+mapper. Each module now lives in its own folder with headers under
+`src/<module>/include/` (build discovery is automatic in `CMakeLists.txt` and
+`build.bat`):
+
+- `src/error/` — `Error` struct, `ERROR`/`ERROR_OK` macros, `error_print`.
+- `src/file/` — `File` handle wrapping `FILE*`, `File_open`, `File_close`,
+  `File_read_whole` (arena-owned buffer).
+- `src/arena/`, `src/strview/`, `src/vec/`, `src/types/` — bump allocator,
+  borrowed string views, arena-backed dynamic array, fixed-width aliases.
+- `src/path/` — directory walker and recursive `.c`/`.h` collection.
+- `src/token/` — C tokenizer with line/column tracking.
+- `src/index/` — heuristic parser for functions, prototypes, structs, enums,
+  globals, macros and includes; scopes with storage kind and read/write counts;
+  call-site extraction and same-file-first linking.
+- `src/render/` — box-drawing ASCII maps, focused region views, call wiring,
+  includes/macros, token dump, JSON.
+- `src/demo/` — self-test plus embedded `Array`/`expose`/`main` example.
+- `src/main.c` — CLI: `scan`, `show`, `map`, `tokenize`, `demo`, `--help`,
+  `--version`, plus `--region`, `--calls`, `--scopes`, `--summary`, `--json`,
+  `--all`, `--output`.
 
 Nothing in `docs/` changes the C code by itself. The plan describes what to
 write next.

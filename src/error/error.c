@@ -1,7 +1,6 @@
 #include "error.h"
 #include <stdio.h>
 #include <string.h>
-#include <stdio.h>
 
 Error error_make(ErrorCode code, const char *message, const char *file, int line){
     Error err;
@@ -26,6 +25,9 @@ const char *error_name(ErrorCode code) {
         case ERR_FILE_READ:        return "ERR_FILE_READ";
         case ERR_INTERNAL:         return "ERR_INTERNAL";
         case ERR_FILE_CLOSE:       return "ERR_FILE_CLOSE";
+        case ERR_OUT_OF_MEMORY:    return "ERR_OUT_OF_MEMORY";
+        case ERR_PARSE:            return "ERR_PARSE";
+        case ERR_NOT_FOUND:        return "ERR_NOT_FOUND";
     }
 
     return "ERR_UNKNOWN";

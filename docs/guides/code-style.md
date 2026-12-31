@@ -21,6 +21,31 @@ operation on the `File` type".
 Rationale for one style everywhere: you are self-taught and work in short
 sessions. Switching conventions costs more than the convention itself.
 
+## Module layout
+
+Each module gets a folder named after itself, with its implementation next to
+it and its public header in `include/`:
+
+```text
+src/
+  main.c                     CLI entry point (no matching header)
+  arena/arena.c
+  arena/include/arena.h
+  file/file.c
+  file/include/file.h
+  ...
+```
+
+- Headers are included by bare name (`#include "arena.h"`); the build adds
+  every `src/*/include` directory to the include path.
+- `src/types/include/types.h` is the shared base header for fixed-width
+  aliases (`u8`, `usize`, ...); module headers include it (and their sibling
+  headers) as needed.
+- One module owns one concern; if a `.c` file would need another module's
+  internals, expose a function in its header instead.
+- Do not name a module or header after a C standard header (`string.h` shadowed
+  `<string.h>`; the string view module is `strview`).
+
 ## Header guards
 
 Every project header:
@@ -47,6 +72,7 @@ Example:
 ```c
 #include "file.h"
 #include "error.h"
+#include "types.h"
 
 #include <errno.h>
 #include <stdbool.h>

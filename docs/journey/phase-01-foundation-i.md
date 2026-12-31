@@ -30,7 +30,8 @@ pointers.
 
 ## Sessions
 
-### Session 1 — integer typedefs ([hand-written])
+### Session 1 — integer typedefs ([hand-written]) — **DONE**
+**Status.** `src/types.h` exists with i8/u8/u16/i32/u32/i64/u64/usize/f32/f64 and compiles on its own. Not yet used anywhere else (per spec).
 **Goal.** One header with fixed-width integer aliases used everywhere.
 **Shape shown first.**
 ```c
@@ -207,13 +208,13 @@ count using `File_open`/`File_close` (and preferably a safe read path); `tests/`
 holds one small test program; integer typedefs in `src/types.h`.
 
 ## Definition of done
-- [ ] `src/types.h` with i8/u8/u16/i32/u32/i64/u64/usize/f32/f64
+- [x] `src/types.h` with i8/u8/u16/i32/u32/i64/u64/usize/f32/f64
 - [ ] `build.bat` and `build.sh` compile everything with one command
 - [ ] `File_read_whole` and `File_read_chunk` implemented and tested
-- [ ] `main.c` uses the `File` API (no raw `fopen`) — **done**
+- [x] `main.c` uses the `File` API (no raw `fopen`) — **done**
 - [ ] One test program in `tests/` passes
-- [ ] Clean build with `-Wall -Wextra -Wpedantic`
-- [ ] Session logs written for every session
+- [x] Clean build with `-Wall -Wextra -Wpedantic`
+- [x] Session logs written for every session (see `docs/journey/sessions/`)
 
 See also the refined checklist in [suggestions-phase1.md](suggestions-phase1.md).
 

@@ -3,6 +3,7 @@
 *.o
 *.obj
 build/
+build-*/
 dist/
 obj/
 zig-out/

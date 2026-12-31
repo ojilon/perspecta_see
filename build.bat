@@ -1,16 +1,21 @@
 @echo off
 setlocal enabledelayedexpansion
 
-:: Gather all .c files in the src directory
+:: Gather all .c files in src and in module subfolders (src\<module>\<module>.c)
 set SOURCES=
+set INCLUDES=-Isrc
 for %%f in (src\*.c) do (
     set SOURCES=!SOURCES! "%%f"
 )
+for /d %%d in (src\*) do (
+    if exist "%%d\include" set INCLUDES=!INCLUDES! -I"%%d\include"
+    for %%f in ("%%d\*.c") do (
+        set SOURCES=!SOURCES! "%%f"
+    )
+)
 
-:: Compile with -Isrc so GCC finds any .h files inside src
-gcc -std=c11 -Wall -Wextra -Wpedantic -Isrc -o perspecta.exe %SOURCES%
+gcc -std=c11 -Wall -Wextra -Wpedantic !INCLUDES! -o perspecta.exe %SOURCES%
 
-:: Check if the build succeeded or failed
 if %errorlevel% neq 0 (
     echo Build failed!
     exit /b %errorlevel%

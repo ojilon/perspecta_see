@@ -11,6 +11,9 @@ typedef enum {
     ERR_FILE_READ,
     ERR_INTERNAL,
     ERR_FILE_CLOSE,
+    ERR_OUT_OF_MEMORY,
+    ERR_PARSE,
+    ERR_NOT_FOUND,
 } ErrorCode;
 
 typedef struct {
