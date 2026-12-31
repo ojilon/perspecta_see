@@ -25,6 +25,9 @@ static const char EXAMPLE_SOURCE[] =
     "int main(int argc, char *argv[]) {\n"
     "    Array a;\n"
     "    const char* msg = expose(argv[0]);\n"
+    "    #ifdef _WIN32\n"
+    "    puts(\"windows\");\n"
+    "    #endif\n"
     "    printf(\"%s\\n\", msg);\n"
     "    return 0;\n"
     "}\n";
@@ -117,13 +120,14 @@ Error demo_run(FILE *out) {
     }
     fputs("  [ok] index: main, expose, Array, and call link expose -> definition\n", out);
 
-    bool found_step = false, found_line = false;
+    bool found_step = false, found_line = false, found_conditional = false;
     for (usize i = 0; i < index.steps.count; ++i) {
         const FlowStep *s = VEC_AT_CONST(&index.steps, FlowStep, i);
         if (s->kind == STEP_CALL && s->call_index != PERSPECTA_NO_INDEX) {
             const CallSite *c = VEC_AT_CONST(&index.calls, CallSite, s->call_index);
             if (string_equals_cstr(c->name, "expose")) found_step = true;
         }
+        if (string_equals_cstr(s->condition, "#ifdef _WIN32")) found_conditional = true;
     }
     for (usize i = 0; i < index.entities.count; ++i) {
         const Entity *e = VEC_AT_CONST(&index.entities, Entity, i);
@@ -132,17 +136,17 @@ Error demo_run(FILE *out) {
             if (string_starts_with_cstr(first, "int main(")) found_line = true;
         }
     }
-    if (!found_step || !found_line) {
+    if (!found_step || !found_line || !found_conditional) {
         arena_free(&arena);
-        return ERROR(ERR_INTERNAL, "self-test failed: execution steps / source lines");
+        return ERROR(ERR_INTERNAL, "self-test failed: execution steps / source lines / conditions");
     }
-    fputs("  [ok] steps: expose call in execution order + aligned source lines\n\n", out);
+    fputs("  [ok] steps: source order, aligned lines, and conditional compilation\n\n", out);
 
     RenderOptions opts = render_options_default();
     opts.root_label = "demo/array_expose.c";
+    opts.show_source = true;
     opts.show_scopes = true;
-    opts.show_all = true;
-    err = render_map(out, &index, &opts);
+    err = render_flow(out, &index, &opts);
     arena_free(&arena);
     return err;
 }

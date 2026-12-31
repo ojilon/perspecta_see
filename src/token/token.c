@@ -113,9 +113,7 @@ Error tokenize(const u8 *bytes, usize size, Vec *out_tokens) {
             }
             ++i;
             ++column;
-            if (c != '\r') {
-                at_line_start = false;
-            }
+            /* Horizontal whitespace before a directive keeps the line prefix. */
             continue;
         }
         /* Preprocessor directive: '#' as first non-whitespace char on a line. */

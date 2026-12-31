@@ -89,8 +89,8 @@ typedef struct {
     bool is_external;
 } CallSite;
 
-/* One notable thing that happens while a function runs, in source order.
- * Steps are a guide for reading, not a full control-flow graph. */
+/* One notable source event in a function, in source order.
+ * Steps are a reading guide, not a full control-flow graph or runtime trace. */
 typedef enum {
     STEP_CALL,
     STEP_BRANCH, /* if / else / switch / case */
@@ -106,6 +106,7 @@ typedef struct {
     usize token_index;
     String text;      /* compact source expression, arena-owned */
     String note;      /* short execution/data note, arena-owned */
+    String condition; /* innermost active #if/#ifdef directive, or empty */
 } FlowStep;
 
 /* All storage (source bytes, strings, paths, Vec backing blocks) is owned by
@@ -127,6 +128,8 @@ String index_source_line(const Index *index, usize file_index, int line);
 /* Range into Index::steps for one function (steps are stored in source order). */
 void index_steps_for(const Index *index, usize entity_idx,
                      usize *out_start, usize *out_count);
+/* Finds a function by name (definitions win over prototypes). */
+usize index_find_function(const Index *index, const char *name);
 
 Error index_init(Index *self, Arena *arena);
 void index_free(Index *self);

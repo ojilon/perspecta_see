@@ -966,6 +966,36 @@ static String make_conversion_note(Index *self, const CallSite *call, const Enti
     return copy != NULL ? string_from_cstr(copy) : STRING_EMPTY;
 }
 
+/* Returns the innermost preprocessor conditional containing token_index.
+ * The index does not evaluate conditions: it only makes platform- or
+ * configuration-dependent source visible instead of presenting it as
+ * unconditional runtime behavior. */
+static String conditional_at(const Vec *tokens, usize token_index) {
+    usize stack[64];
+    usize depth = 0;
+    usize limit = token_index < tokens->count ? token_index : tokens->count;
+
+    for (usize i = 0; i < limit; ++i) {
+        const Token *t = tok(tokens, i);
+        if (t->kind != TOK_PREPROCESSOR || t->text.length < 2 ||
+            t->text.data == NULL || t->text.data[0] != '#') {
+            continue;
+        }
+        usize p = 1;
+        while (p < t->text.length && isspace((unsigned char)t->text.data[p])) ++p;
+        usize start = p;
+        while (p < t->text.length && isalpha((unsigned char)t->text.data[p])) ++p;
+        String word = string_from_range(t->text.data + start, p - start);
+        if (string_equals_cstr(word, "if") || string_equals_cstr(word, "ifdef") ||
+            string_equals_cstr(word, "ifndef")) {
+            if (depth < sizeof(stack) / sizeof(stack[0])) stack[depth++] = i;
+        } else if (string_equals_cstr(word, "endif") && depth > 0) {
+            --depth;
+        }
+    }
+    return depth > 0 ? tok(tokens, stack[depth - 1])->text : STRING_EMPTY;
+}
+
 /* Collects calls, branches, loops and returns in source order for each
  * function. This is the reading guide used by `flow` and `walk`. */
 static Error build_steps(Index *self) {
@@ -1093,15 +1123,29 @@ static Error build_steps(Index *self) {
                     ++end;
                 }
                 text = join_tokens(self->arena, tokens, ev.token, end, 90);
-                note = string_from_cstr(index_step_kind_name(ev.kind));
             }
 
-            FlowStep step = { e, ev.kind, line, ev.call_index, ev.token, text, note };
+            String condition = conditional_at(tokens, ev.token);
+            FlowStep step = { e, ev.kind, line, ev.call_index, ev.token, text, note, condition };
             err = vec_push(&self->steps, &step, NULL);
             if (!error_is_ok(&err)) return err;
         }
     }
     return ERROR_OK;
+}
+
+usize index_find_function(const Index *index, const char *name) {
+    if (index == NULL || name == NULL) return NO_INDEX;
+    String target = string_from_cstr(name);
+    usize fallback = NO_INDEX;
+    for (usize i = 0; i < index->entities.count; ++i) {
+        const Entity *e = VEC_AT_CONST(&index->entities, Entity, i);
+        if (e->kind != ENT_FUNCTION && e->kind != ENT_PROTOTYPE) continue;
+        if (!string_equals(e->name, target)) continue;
+        if (e->kind == ENT_FUNCTION && e->is_definition) return i;
+        if (fallback == NO_INDEX) fallback = i;
+    }
+    return fallback;
 }
 
 void index_steps_for(const Index *index, usize entity_idx,
