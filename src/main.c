@@ -9,6 +9,7 @@
 #include "types.h"
 #include "vec.h"
 #include "walk.h"
+#include "version.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +20,7 @@
 #define ERROR(code, message) error_make((code), (message), __FILE__, __LINE__)
 #endif
 
-#define PERSPECTA_VERSION "0.1.0-dev"
+//#define PERSPECTA_VERSION "0.1.0-dev"
 #define PERSPECTA_ARENA_BYTES (16u * 1024u * 1024u)
 
 typedef enum {
