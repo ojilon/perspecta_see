@@ -1,7 +1,11 @@
 #include "render.h"
 
+#include "index.h"
 #include "strview.h"
+#include "types.h"
+#include "vec.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -162,6 +166,52 @@ Error render_inventory(FILE *out, const Index *index, const RenderOptions *opts_
             (void)string_copy_into(ent->name, name, sizeof(name));
             fprintf(out, "  %3zu  %-28s %-30s %3d calls\n",
                     i + 1, name, loc, ent->call_count);
+        }
+
+        /*Unreachable functions */
+        usize unreachable = 0;
+        for (usize i = 0; i < index -> entities.count; ++i) {
+            const Entity *e = VEC_AT_CONST(&index->entities, Entity, i);
+
+            if (e -> kind != ENT_FUNCTION) continue;
+            bool reached = false;
+            
+            for ( usize k = 0; k < order.count; ++k){
+                if (*VEC_AT(&order, usize, k) == i) {
+                    reached = true;
+                    break;
+                }
+
+                if (!reached) ++unreachable;
+            }
+        }
+
+        if (unreachable > 0) {
+            fprintf(out, "\nUnreachable from %s (%zu)\n", entry_name, unreachable);
+            usize shown = 0;
+            usize limit = opts.show_all ? unreachable : 12;
+
+            for (usize i = 0; i < index->entities.count && shown < limit; ++i) {
+                const Entity *e = VEC_AT_CONST(&index->entities, Entity, i);
+
+                if (e ->kind != ENT_FUNCTION) continue;
+
+                bool reached = false;
+                for (usize k = 0; k< order.count; ++k) {
+                    if (*VEC_AT(&order, usize, k) == i) {
+                        reached = true;
+                        break;
+                    }
+
+                    if (reached) continue;
+                    fprintf(out, "  %.*s\n", (int)e->name.length, e->name.data ? e->name.data : "?");
+                    ++shown;
+                }
+
+                if (shown < unreachable) {
+                    fprintf(out, "   ... %zu more (--all to list)\n", unreachable - shown);
+                }
+            }
         }
         if (limit < order.count) {
             fprintf(out, "  ... %zu more reachable (--all to list)\n", order.count - limit);
